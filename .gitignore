@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 .env
 models/cleanenv/
+data/phase1_feature_engineered_dataset.csv
