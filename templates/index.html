@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AQI Forecasting</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Tailwind CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dark.css') }}">
+
+<style>
+body {
+  background: linear-gradient(to right, #0f172a, #064e3b);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Back To Top Button */
+#backToTop {
+  background: rgba(34,197,94,0.85);
+  backdrop-filter: blur(4px);
+  transition: all 0.3s ease;
+}
+
+#backToTop:hover {
+  box-shadow: 0 0 15px rgba(34,197,94,0.7);
+  transform: scale(1.1);
+}
+
+#weather {
+  scroll-margin-top: 120px; /* adjust based on navbar height */
+}
+
+/* About section background */
+.about-bg {
+    background-image: url("/static/images/air.png");
+    background-size: cover;      /* full coverage */
+    background-position: center; /* center image */
+    background-repeat: no-repeat;
+}
+
+
+</style>
+</head>
+
+<body class="min-h-screen flex flex-col text-white">
+
+<!-- Header -->
+<header class="bg-black/40 backdrop-blur-md shadow-md fixed w-full z-10">
+  <div class="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
+    <h1 class="text-xl font-bold">🌍 AQI Forecast</h1>
+   <nav class="space-x-6 text-sm">
+     <a href="#home" class="hover:text-green-400">Home</a>
+     <a href="#about" class="hover:text-green-400">About</a>
+     <a href="#contact" class="hover:text-green-400">Contact</a>
+     <a href="#weather" class="hover:text-green-400">Weather</a>
+    </nav>
+  </div>
+</header>
+<section id="home" class="min-h-screen flex flex-col items-center justify-center">
+<!-- Main Content -->
+<main class="flex-grow flex flex-col items-center justify-center px-4 gap-12">
+
+  <!-- Search Card -->
+  <div class="bg-black/50 backdrop-blur-lg rounded-2xl shadow-2xl p-10 max-w-xl w-full text-center">
+
+    <h2 class="text-4xl font-bold mb-4">Air Quality Forecasting</h2>
+    <p class="mb-8 text-gray-300">
+      Enter a city name to predict upcoming Air Quality Index levels
+    </p>
+
+    <!-- Form -->
+    <form action="{{ url_for('predict') }}" method="POST" class="flex flex-col sm:flex-row gap-4" id="aqiForm">
+      <input type="text" name="city" placeholder="e.g., Chennai"
+        class="flex-1 p-3 rounded-lg text-black focus:outline-none focus:ring-2 focus:ring-green-500"
+        required>
+
+      <button type="submit"
+        class="bg-green-500 hover:bg-green-600 px-6 py-3 rounded-lg font-semibold transition">
+        Get AQI
+      </button>
+    </form>
+
+    {% if error %}
+    <p class="mt-4 text-red-400">{{ error }}</p>
+    {% endif %}
+
+    <!-- Loading Spinner -->
+    <div id="loading" class="hidden mt-4 flex justify-center">
+      <div class="w-12 h-12 border-4 border-green-500 border-t-transparent rounded-full animate-spin"></div>
+    </div>
+
+    <!-- Skeleton Loader / Result Card -->
+    <div id="resultCard" class="hidden mt-8 bg-gray-900/70 rounded-xl p-6 shadow animate-pulse text-center">
+      <h3 class="text-2xl font-bold mb-2">Loading...</h3>
+      
+    </div>
+
+    <!-- Real Result (shown after response) -->
+    {% if result %}
+    <div class="mt-8 bg-gray-900/70 rounded-xl p-6 shadow" id="realResultCard">
+      <h3 class="text-2xl font-bold mb-2">{{ result.city }}</h3>
+      <p class="text-lg">AQI: <span class="font-semibold text-green-400">{{ result.aqi }}</span></p>
+      <p class="text-gray-300">Status: {{ result.status }}</p>
+    </div>
+    {% endif %}
+
+  </div>
+
+
+  <!-- Feature Flash Cards -->
+<div class="w-full max-w-5xl grid md:grid-cols-3 gap-6 mt-4 mb-6">
+
+    <div class="bg-black/50 p-6 rounded-xl backdrop-blur shadow hover:scale-105 transition">
+      <h3 class="text-lg font-bold mb-2">📊 AQI Forecast</h3>
+      <p class="text-sm text-gray-300">
+        AI predicts future air quality trends for smarter planning.
+      </p>
+    </div>
+
+    <div class="bg-black/50 p-6 rounded-xl backdrop-blur shadow hover:scale-105 transition">
+      <h3 class="text-lg font-bold mb-2">🧠 Explainable AI</h3>
+      <p class="text-sm text-gray-300">
+        Understand which pollutant impacts AQI the most.
+      </p>
+    </div>
+
+    <div class="bg-black/50 p-6 rounded-xl backdrop-blur shadow hover:scale-105 transition">
+      <h3 class="text-lg font-bold mb-2">🗺 Interactive Map</h3>
+      <p class="text-sm text-gray-300">
+        View city AQI with live geolocation visualization.
+      </p>
+    </div>
+
+    <div class="bg-black/50 p-6 rounded-xl backdrop-blur shadow hover:scale-105 transition">
+      <h3 class="text-lg font-bold mb-2">🔥 AQI Heatmap</h3>
+      <p class="text-sm text-gray-300">
+        Color-coded CPCB heatmap for quick pollution insights.
+      </p>
+    </div>
+
+    <div class="bg-black/50 p-6 rounded-xl backdrop-blur shadow hover:scale-105 transition">
+      <h3 class="text-lg font-bold mb-2">❤️ Health Advisory</h3>
+      <p class="text-sm text-gray-300">
+        Personalized safety recommendations for citizens.
+      </p>
+    </div>
+
+    <div class="bg-black/50 p-6 rounded-xl backdrop-blur shadow hover:scale-105 transition">
+      <h3 class="text-lg font-bold mb-2">📈 Trend Analytics</h3>
+      <p class="text-sm text-gray-300">
+        7-day & 30-day predictive air quality charts.
+      </p>
+    </div>
+
+  </div>
+
+</section>
+
+<!-- AQI + Weather Wrapper -->
+<div class="flex flex-col items-center gap-10 mt-4 mb-10 w-full">
+
+  <!-- AQI Meter -->
+  <div class="aqi-meter-container text-center w-full">
+    <h3 class="text-2xl font-bold mb-2">Air Quality Index</h3>
+
+    <div class="aqi-gauge relative mx-auto" style="width:420px; height:220px;">
+      <canvas id="aqiGauge" width="420" height="220"></canvas>
+
+      <div id="aqiValue"
+           class="absolute w-full text-center text-2xl font-bold text-white"
+           style="top:120px;">
+        0
+      </div>
+
+      <div id="aqiRange"
+           class="absolute w-full text-center text-sm text-gray-300"
+           style="top:155px;">
+        AQI Range: 0-50
+      </div>
+    </div>
+  </div>
+
+  <!-- Weather Section -->
+<section id="weather" class="w-full flex justify-center items-center py-20 px-6">
+    <div class="bg-black/40 backdrop-blur-lg p-8 rounded-2xl shadow-xl w-full max-w-3xl text-center">
+
+      <h2 class="text-4xl font-bold mb-6">Weather Forecast</h2>
+
+      <div class="flex justify-center gap-3 mb-6">
+        <input id="cityInput" type="text" placeholder="Enter City"
+          class="p-3 rounded-lg text-black w-64 focus:ring-2 focus:ring-green-500">
+
+        <button onclick="getWeather()"
+          class="bg-green-500 px-5 py-3 rounded-lg font-semibold hover:bg-green-600">
+          Check
+        </button>
+      </div>
+
+      <div id="weatherResult" class="hidden">
+        <div class="flex flex-col items-center gap-2">
+          <div id="weatherIcon" class="text-7xl">☀️</div>
+          <h3 id="cityName" class="text-2xl font-bold">City</h3>
+          <p id="temp" class="text-5xl font-bold text-green-400">30°C</p>
+          <p id="condition" class="text-gray-300">Clear Sky</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-6 mt-6 text-gray-300">
+          <p>💧 Humidity: <span id="humidity">60%</span></p>
+          <p>🌬 Wind: <span id="wind">10 km/h</span></p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+
+
+<script>
+const ranges = [
+  { color: '#00FF00', min: 0, max: 50, label: 'Good' },
+  { color: '#FFFF00', min: 51, max: 100, label: 'Moderate' },
+  { color: '#FFA500', min: 101, max: 150, label: 'Unhealthy for Sensitive' },
+  { color: '#FF0000', min: 151, max: 200, label: 'Unhealthy' },
+  { color: '#800080', min: 201, max: 300, label: 'Very Unhealthy' },
+  { color: '#7E0023', min: 301, max: 500, label: 'Hazardous' }
+];
+
+function drawAQIGauge(aqi) {
+  const canvas = document.getElementById('aqiGauge');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height;
+  const radius = 180;
+
+  // Draw gauge arcs
+  let startAngle = Math.PI;
+  ranges.forEach(r => {
+    const endAngle = Math.PI + ((r.max / 500) * Math.PI);
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, startAngle, endAngle, false);
+    ctx.lineWidth = 25;
+    ctx.strokeStyle = r.color;
+    ctx.stroke();
+    startAngle = endAngle;
+  });
+
+  // Draw pointer
+  const pointerAngle = Math.PI + (aqi / 500) * Math.PI;
+  const pointerLength = radius - 20;
+  ctx.beginPath();
+  ctx.moveTo(centerX, centerY);
+  ctx.lineTo(centerX + pointerLength * Math.cos(pointerAngle),
+             centerY + pointerLength * Math.sin(pointerAngle));
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.stroke();
+
+  // Draw center circle
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 8, 0, 2 * Math.PI);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+
+  // Update AQI value text
+  const valueElem = document.getElementById('aqiValue');
+  valueElem.innerText = aqi;
+
+  // Show AQI range dynamically
+  const rangeElem = document.getElementById('aqiRange');
+  const currentRange = ranges.find(r => aqi >= r.min && aqi <= r.max);
+  rangeElem.innerText = `AQI Range: ${currentRange.min}-${currentRange.max} (${currentRange.label})`;
+}
+
+// Example dynamic update:
+let demoAQI = 0;
+setInterval(() => {
+  drawAQIGauge(demoAQI);
+  demoAQI += 5;
+  if (demoAQI > 500) demoAQI = 0;
+}, 1000);
+</script>
+
+
+
+
+
+<section id="about" class="min-h-screen flex items-center justify-center bg-black/30 p-10">
+  
+  <!-- Outer Black Box -->
+  <div class="w-full max-w-7xl bg-black/60 backdrop-blur-lg p-10 rounded-2xl shadow-2xl grid md:grid-cols-2 gap-10 items-center">
+
+    <!-- Left: Content -->
+    <div class="text-white">
+      <h2 class="text-4xl font-bold mb-6">About This Project</h2>
+      <p class="mb-4 text-gray-200">
+        The AQI Forecasting System is an AI-powered web application designed to predict 
+        future air quality levels for cities using machine learning models. 
+        It integrates weather data, visual analytics, and health advisories 
+        to help citizens make informed environmental decisions.
+      </p>
+
+      <p class="mb-4 text-gray-200">
+        Air pollution affects millions every year, causing respiratory illnesses, cardiovascular problems, and reduced quality of life.
+      </p>
+      <p class="mb-4 text-gray-200">
+        This system empowers citizens, communities, and city planners with <strong>real-time AQI forecasts</strong>, enabling informed decisions about outdoor activities, commuting, and public health measures.
+      </p>
+      <p class="mb-4 text-gray-200">
+        By integrating weather conditions, pollutant data, and predictive analytics, the platform helps reduce exposure to harmful air pollutants, supports urban planning initiatives, and encourages proactive measures for a <strong>healthier, cleaner environment</strong>.
+      </p>
+    </div>
+
+    <!-- Right: Image -->
+    <div class="flex justify-center">
+      <img src="{{ url_for('static', filename='images/air1.png') }}" 
+           class="rounded-xl shadow-2xl w-full max-w-lg h-auto md:h-[600px] object-cover">
+    </div>
+
+  </div>
+</section>
+
+
+
+
+
+<!-- Contact Section -->
+<section id="contact" class="min-h-screen flex items-center justify-center bg-black/30 p-10">
+  <div class="w-full max-w-7xl bg-black/60 backdrop-blur-lg p-10 rounded-2xl shadow-2xl grid md:grid-cols-2 gap-10 items-center">
+
+    <!-- Left: Contact Content -->
+    <div class="bg-black/60 backdrop-blur-lg p-8 rounded-xl shadow-lg text-white">
+      <h2 class="text-4xl font-bold mb-6">Get in Touch</h2>
+      <p class="mb-4 text-gray-200">
+        Have questions, suggestions, or feedback? Reach out to us and we’ll get back to you as soon as possible. 
+        We value every input to make this AQI forecasting system better and more useful for your city.
+      </p>
+
+      <ul class="text-gray-300 space-y-3 text-lg mb-4">
+        <li>📧 Email: <a href="mailto:info@aqiforecast.com" class="text-green-400 underline">info@aqiforecast.com</a></li>
+        <li>📞 Phone: +91 98XXX XXX XX</li>
+        <li>🌍 Website: <a href="https://www.aqiforecast.com" class="text-green-400 underline">www.aqiforecast.com</a></li>
+        <li>🏢 Address: 123 Irijalakuda, kerala, India</li>
+      </ul>
+
+      <p class="text-gray-200">
+        We’re here to help! Contact us directly for any inquiries or collaborations.
+      </p>
+    </div>
+
+    <!-- Right: Contact Image -->
+    <div class="flex justify-center">
+      <img src="{{ url_for('static', filename='images/air.png') }}" 
+           class="rounded-xl shadow-2xl w-full max-w-lg h-auto md:h-[600px] object-cover">
+    </div>
+
+  </div>
+</section>
+
+
+
+
+
+<!-- Back to Top Button -->
+<button id="backToTop" 
+        class="fixed bottom-6 right-6 bg-green-500 hover:bg-green-600 text-white p-3 rounded-full shadow-lg hidden transition-opacity duration-300">
+  ↑
+</button>
+
+<script>
+// Show button when scrolling down
+const backToTop = document.getElementById("backToTop");
+window.addEventListener("scroll", () => {
+  if (window.scrollY > 300) {
+    backToTop.classList.remove("hidden");
+  } else {
+    backToTop.classList.add("hidden");
+  }
+});
+
+// Scroll smoothly to top when button clicked
+backToTop.addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+</script>
+
+
+
+</main>
+
+<!-- Footer -->
+<footer class="bg-black/40 text-center py-4 text-sm text-gray-400">
+  © 2026 AQI Forecasting System • Built with AI & Flask
+</footer>
+
+<!-- JS for Spinner & Skeleton -->
+<script>
+const form = document.getElementById("aqiForm");
+const loading = document.getElementById("loading");
+const resultCard = document.getElementById("resultCard");
+
+form.addEventListener("submit", () => {
+  loading.classList.remove("hidden");
+  resultCard.classList.remove("hidden");
+});
+</script>
+<script>
+async function getWeather() {
+  const city = document.getElementById("cityInput").value;
+  const apiKey = "b2009ea0733519841db14ed1b077584f";
+
+  const res = await fetch(
+    `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`
+  );
+
+  const data = await res.json();
+
+  document.getElementById("weatherResult").classList.remove("hidden");
+  document.getElementById("cityName").innerText = data.name;
+  document.getElementById("temp").innerText = Math.round(data.main.temp) + "°C";
+  document.getElementById("condition").innerText = data.weather[0].main;
+  document.getElementById("humidity").innerText = data.main.humidity + "%";
+  document.getElementById("wind").innerText = data.wind.speed + " km/h";
+
+  // Icon Logic
+  const icon = data.weather[0].main;
+  const iconMap = {
+    Clear: "☀️",
+    Clouds: "☁️",
+    Rain: "🌧️",
+    Thunderstorm: "⛈️",
+    Snow: "❄️",
+    Mist: "🌫️"
+  };
+
+  document.getElementById("weatherIcon").innerText =
+    iconMap[icon] || "🌤️";
+}
+</script>
+
+
+</body>
+</html>

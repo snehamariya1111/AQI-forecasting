@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet"
+ href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<script
+ src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<title>AQI Dashboard</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dark.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+table { width:100%; border-collapse:collapse; margin-top:10px; }
+table, th, td { border:1px solid #444; }
+th, td { padding:6px; text-align:center; }
+th { background:#333; }
+.card { margin-bottom:20px; padding:15px; background:#1e1e2f; border-radius:8px; }
+.dashboard { max-width:900px; margin:20px auto; font-family:Arial; }
+
+
+.heatmap {
+    display: grid;
+    grid-template-columns: repeat(30, 1fr);
+    gap: 4px;
+    margin-top: 15px;
+}
+
+.heatmap div {
+    height: 30px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.heatmap div:hover {
+    outline: 2px solid #ffffff;
+    transform: scale(1.1);
+    transition: 0.15s ease;
+}
+
+
+.heatmap div {
+    cursor: pointer;
+}
+
+.heatmap div:hover {
+    outline: 2px solid #ffffff;
+    transform: scale(1.12);
+    transition: 0.15s ease-in-out;
+    z-index: 2;
+}
+
+.pollutant-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.bar-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative; /* tooltip position */
+}
+
+.bar-container.dominant .label {
+    color: #ef4444;  /* highlight dominant pollutant label */
+    font-weight: bold;
+}
+
+.label {
+    width: 70px;
+    font-weight: bold;
+    color: #f9fafb;
+}
+
+.bar {
+    height: 28px;
+    border-radius: 14px;
+    background: #444;
+    flex-grow: 1;
+}
+
+.bar-fill {
+    height: 100%;
+    border-radius: 14px;
+    text-align: right;
+    padding-right: 8px;
+    color: #fff;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative;
+    width: 0;  /* start animation */
+    transition: width 1s ease-in-out;
+}
+
+.bar-fill:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: -35px;          /* move tooltip higher */
+    right: 0;
+    background: #222;
+    color: #fff;
+    padding: 6px 10px;   /* increase padding */
+    border-radius: 6px;
+    font-size: 16px;     /* larger font */
+    font-weight: bold;
+    white-space: nowrap;
+    z-index: 10;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5);  /* optional shadow */
+}
+
+#map {
+    height: 400px;
+    width: 100%;
+    border-radius: 8px;
+}
+
+
+</style>
+</head>
+
+<body>
+<div class="dashboard">
+
+<h1>📊 AQI Dashboard – {{ data.city }}</h1>
+<p>📍 {{ data.lat }}, {{ data.lon }}</p>
+
+<div class="card">
+<h2>Current AQI</h2>
+<h1>{{ data.current_aqi }}</h1>
+<p>{{ data.category }}</p>
+</div>
+
+<div class="card">
+  <h2>🌐 City Map</h2>
+  <div id="map" style="height: 400px; width: 100%; border-radius:8px;"></div>
+</div>
+
+<div class="card">
+<h2>Health Advisory</h2>
+<p>{{ data.health_msg }}</p>
+</div>
+
+<div class="card">
+<h2>Live Pollutants (μg/m³)</h2>
+<ul>
+<li>PM2.5: {{ data.pollutants.pm2_5 }}</li>
+<li>PM10: {{ data.pollutants.pm10 }}</li>
+<li>CO: {{ data.pollutants.co }}</li>
+<li>NO₂: {{ data.pollutants.no2 }}</li>
+<li>SO₂: {{ data.pollutants.so2 }}</li>
+<li>O₃: {{ data.pollutants.o3 }}</li>
+</ul>
+</div>
+
+
+<div class="card">
+  <h2>🧠 Explainable AQI</h2>
+
+  <p><strong>Dominant Pollutant:</strong>
+     <span style="color:#22c55e;font-weight:bold;">
+       {{ data.dominant_pollutant }}
+     </span>
+  </p>
+
+  <p style="margin-top:8px;opacity:0.9;">
+    Why AQI is {{ data.category }}: <br>
+    → High {{ data.dominant_pollutant }} contribution ({{ data.dominant_pct }}%)
+  </p>
+
+  <p style="margin-top:8px;font-weight:bold;opacity:0.9;">
+    Pollutant Contributions:
+  </p>
+
+  <div class="pollutant-bars">
+  {% for pollutant, pct in data.pollutant_contribution.items() %}
+    <div class="bar-container {% if pollutant == data.dominant_pollutant %}dominant{% endif %}">
+      <span class="label">{{ pollutant }}</span>
+      <div class="bar">
+        <div class="bar-fill"
+             style="width: 0%; background: {% if pct > 40 %}#ef4444{% elif pct > 20 %}#f97316{% else %}#22c55e{% endif %};"
+             data-tooltip="{{ pct }}%">
+          {% if pct > 5 %}{{ pct }}%{% endif %}
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+  </div>
+</div>
+
+
+
+
+
+<div class="card">
+<h2>7-Day AQI Forecast</h2>
+<canvas id="forecast7"></canvas>
+
+<table>
+<tr><th>Date</th><th>AQI</th></tr>
+{% for val in data.forecast_7 %}
+<tr>
+<td>{{ data.forecast_7_dates[loop.index0] }}</td>
+<td>{{ val|round(1) }}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+
+<div class="card">
+<h2>30-Day AQI Trend</h2>
+<canvas id="forecast30"></canvas>
+
+<table>
+<tr><th>Date</th><th>AQI</th></tr>
+{% for val in data.forecast_30 %}
+<tr>
+<td>{{ data.forecast_30_dates[loop.index0] }}</td>
+<td>{{ val|round(1) }}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+
+<div class="card">
+<h2>🔥 30-Day AQI Heatmap (CPCB)</h2>
+
+<div class="heatmap">
+{% for val in data.forecast_30 %}
+{% set general =
+    "Air quality is safe for most people." if val <= 50 else
+    "Minor breathing discomfort for sensitive individuals." if val <= 100 else
+    "Breathing discomfort to people with lung or heart disease." if val <= 200 else
+    "Breathing discomfort to most people on prolonged exposure." if val <= 300 else
+    "Respiratory illness likely on prolonged exposure." if val <= 400 else
+    "Serious health effects even on short exposure."
+%}
+
+{% set children =
+    "Safe for outdoor play." if val <= 50 else
+    "Limit prolonged outdoor activity." if val <= 100 else
+    "Avoid outdoor exertion; prefer indoor activities." if val <= 200 else
+    "Outdoor activities should be avoided." if val <= 300 else
+    "Children should stay indoors." if val <= 400 else
+    "Health emergency – strict indoor stay."
+%}
+
+{% set elderly =
+    "Safe for outdoor movement." if val <= 50 else
+    "Minor discomfort possible; monitor health." if val <= 100 else
+    "Avoid prolonged outdoor exposure." if val <= 200 else
+    "Stay indoors as much as possible." if val <= 300 else
+    "High risk; avoid going outside." if val <= 400 else
+    "Severe risk – medical supervision advised."
+%}
+
+<div
+style="
+background:
+{% if val <= 50 %}#00e400
+{% elif val <= 100 %}#ffff00
+{% elif val <= 200 %}#ff7e00
+{% elif val <= 300 %}#ff0000
+{% elif val <= 400 %}#8f3f97
+{% else %}#7e0023
+{% endif %};
+"
+title="
+📅 {{ data.forecast_30_dates[loop.index0] }}
+🌫 AQI: {{ val|round(1) }}
+
+🧍 General: {{ general }}
+👶 Children: {{ children }}
+👵 Elderly: {{ elderly }}
+"
+>
+</div>
+{% endfor %}
+</div>
+
+
+
+
+<p style="font-size:13px;opacity:0.8;margin-top:8px;">
+🟢 Good | 🟡 Satisfactory | 🟠 Moderate | 🔴 Poor | 🟣 Very Poor | 🟤 Severe
+</p>
+</div>
+
+<script>
+const forecast7 = {{ data.forecast_7 | tojson }};
+const forecast30 = {{ data.forecast_30 | tojson }};
+const forecast7Dates = {{ data.forecast_7_dates | tojson }};
+const forecast30Dates = {{ data.forecast_30_dates | tojson }};
+
+new Chart(document.getElementById('forecast7'), {
+    type:'line',
+    data:{
+        labels: forecast7Dates,
+        datasets:[{
+            label:'AQI',
+            data:forecast7,
+            borderColor:'#22c55e',
+            tension:0.3
+        }]
+    }
+});
+
+new Chart(document.getElementById('forecast30'), {
+    type:'line',
+    data:{
+        labels: forecast30Dates,
+        datasets:[{
+            label:'AQI Trend',
+            data:forecast30,
+            borderColor:'#facc15',
+            tension:0.3,
+            
+
+        }]
+    }
+});
+</script>
+
+<script>
+const pollutantLabels = ['PM2.5', 'PM10', 'CO', 'NO₂', 'SO₂', 'NH₃'];
+
+const pollutantValues = [
+    {{ data.pollutants.pm2_5 }},
+    {{ data.pollutants.pm10 }},
+    {{ data.pollutants.co }},
+    {{ data.pollutants.no2 }},
+    {{ data.pollutants.so2 }},
+    {{ data.pollutants.nh3 or 0 }}
+];
+
+new Chart(document.getElementById('pollutantChart'), {
+    type: 'bar',
+    data: {
+        labels: pollutantLabels,
+        datasets: [{
+            label: 'Pollutant Concentration (μg/m³)',
+            data: pollutantValues,
+            backgroundColor: [
+                '#ef4444',
+                '#f97316',
+                '#eab308',
+                '#22c55e',
+                '#3b82f6',
+                '#a855f7'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: false }
+        },
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const bars = document.querySelectorAll(".bar-fill");
+    bars.forEach(bar => {
+        const width = bar.getAttribute("data-tooltip");  // e.g., "44.79%"
+        bar.style.width = width;
+    });
+});
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+  var map = L.map('map').setView(
+    [{{ data.lat|float }}, {{ data.lon|float }}],
+    12
+  );
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  L.marker([{{ data.lat|float }}, {{ data.lon|float }}])
+    .addTo(map)
+    .bindPopup(`
+      <b>{{ data.city }}</b><br>
+      AQI: {{ data.current_aqi }} ({{ data.category }})<br>
+      Dominant pollutant: {{ data.dominant_pollutant }}
+    `)
+    .openPopup();
+
+});
+</script>
+
+
+
+</div>
+</body>
+</html>
